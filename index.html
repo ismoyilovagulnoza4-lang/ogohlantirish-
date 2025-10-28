@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>2,000,000 x HELLO WORLD</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        padding: 12px;
+      }
+      #controls {
+        margin-bottom: 12px;
+      }
+      button {
+        margin-right: 8px;
+        padding: 8px 12px;
+      }
+      #status {
+        margin-top: 8px;
+        color: #333;
+      }
+      #output {
+        margin-top: 16px;
+      }
+      h1 {
+        font-size: 18px;
+        margin: 2px 0;
+      } /* small to reduce layout cost */
+      .warn {
+        color: darkred;
+        font-weight: bold;
+      }
+      .ok {
+        color: green;
+      }
+      pre {
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+    </style>
+  </head>
+  <body>
+    <h2>2,000,000 × &lt;h1&gt;HELLO WORLD&lt;/h1&gt;</h2>
+
+    <div id="controls">
+      <button id="btn-dom">
+        Create 2,000,000 real &lt;h1&gt; elements (batch)
+      </button>
+      <button id="btn-text">Create by inserting one big HTML string</button>
+      <button id="btn-clear">Clear</button>
+      <div id="status"></div>
+      <div class="warn" id="warning">
+        Ogohlantirish: Bu operatsiyalar katta xotira va protsessor yuklaydi.
+        Brauzer sekinlashishi yoki javob bermasligi mumkin.
+      </div>
+    </div>
+
+    <div id="output" aria-live="polite"></div>
+
+    <script>
+      const TOTAL = 2000000;
+      const statusEl = document.getElementById("status");
+      const output = document.getElementById("output");
+      const warn = document.getElementById("warning");
+
+      function setStatus(msg, ok = false) {
+        statusEl.textContent = msg;
+        statusEl.className = ok ? "ok" : "";
+      }
+
+      document.getElementById("btn-clear").onclick = () => {
+        output.innerHTML = "";
+        setStatus("Output cleared.", true);
+      };
+
+      // Option 1: Create real <h1> elements in batches to avoid blocking too long
+      document.getElementById("btn-dom").onclick = () => {
+        output.innerHTML = "";
+        setStatus(
+          "Starting creation of " + TOTAL.toLocaleString() + " <h1> elements..."
+        );
+        // batch size tuned to balance responsiveness and speed
+        const BATCH = 5000;
+        let created = 0;
+
+        function createBatch() {
+          const frag = document.createDocumentFragment();
+          const limit = Math.min(BATCH, TOTAL - created);
+          for (let i = 0; i < limit; i++) {
+            const h = document.createElement("h1");
+            h.textContent = "HELLO WORLD";
+            frag.appendChild(h);
+          }
+          output.appendChild(frag);
+          created += limit;
+          setStatus(
+            "Created " +
+              created.toLocaleString() +
+              " / " +
+              TOTAL.toLocaleString()
+          );
+
+          if (created < TOTAL) {
+            // yield to the browser, then continue
+            // using setTimeout to avoid long blocking JS execution
+            setTimeout(createBatch, 0);
+          } else {
+            setStatus(
+              "Completed: created " +
+                TOTAL.toLocaleString() +
+                " <h1> elements.",
+              true
+            );
+          }
+        }
+
+        // start
+        setTimeout(createBatch, 0);
+      };
+
+      // Option 2: Build one big HTML string and insert once (faster but memory-heavy)
+      document.getElementById("btn-text").onclick = () => {
+        output.innerHTML = "";
+        setStatus("Building large HTML string — may use lots of memory...");
+        // We'll build by doubling to reduce iterations
+        try {
+          let chunk = "<h1>HELLO WORLD</h1>";
+          let count = 1;
+
+          // double until we get close, then append remainder
+          while (count * 2 <= TOTAL) {
+            chunk = chunk + chunk; // double the string
+            count *= 2;
+          }
+
+          // remainder
+          let remainder = TOTAL - count;
+          if (remainder > 0) {
+            // create a smaller repeated piece and append
+            let piece = "<h1>HELLO WORLD</h1>";
+            let pCount = 1;
+            while (pCount * 2 <= remainder) {
+              piece = piece + piece;
+              pCount *= 2;
+            }
+            // append the piece as many times as needed
+            let combined = chunk;
+            let need = remainder;
+            while (need > 0) {
+              if (pCount <= need) {
+                combined += piece;
+                need -= pCount;
+              } else {
+                // halve piece until fits
+                piece = piece.slice(0, piece.length / 2);
+                pCount = Math.floor(pCount / 2);
+                if (pCount === 0) break;
+              }
+            }
+            chunk = combined;
+          }
+
+          // If the string is still not exactly TOTAL length (edge cases), fallback:
+          if ((chunk.match(/<h1>/g) || []).length !== TOTAL) {
+            // Safer fallback: build using Array join (may be heavy but precise)
+            const a = new Array(TOTAL + 1).join("<h1>HELLO WORLD</h1>");
+            output.innerHTML = a;
+          } else {
+            output.innerHTML = chunk;
+          }
+
+          setStatus(
+            "Inserted one large HTML string containing " +
+              TOTAL.toLocaleString() +
+              " headings.",
+            true
+          );
+        } catch (err) {
+          console.error(err);
+          setStatus(
+            "Error: building the large string failed. See console for details."
+          );
+        }
+      };
+    </script>
+  </body>
+</html>
